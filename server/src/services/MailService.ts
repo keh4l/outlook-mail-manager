@@ -21,7 +21,7 @@ export class MailService {
     try {
       const token = await oauthService.refreshGraphToken(account.client_id, account.refresh_token, proxyId);
       // Token rotation 回写
-      accountModel.updateTokenRefreshTime(accountId, token.refresh_token);
+      accountModel.updateTokenRefreshTime(account, token.refresh_token);
 
       if (token.has_mail_scope) {
         const mails = await graphService.fetchMails(token.access_token, mailbox, top, proxyId);
@@ -38,14 +38,14 @@ export class MailService {
     try {
       // 重新读取账户（可能 Graph 阶段已更新了 refresh_token）
       const freshAccount = accountModel.getById(accountId);
-      const refreshToken = freshAccount?.refresh_token || account.refresh_token;
+      if (!freshAccount) throw new Error('Account not found');
 
-      const token = await oauthService.refreshImapToken(account.client_id, refreshToken, proxyId);
+      const token = await oauthService.refreshImapToken(freshAccount.client_id, freshAccount.refresh_token, proxyId);
       // Token rotation 回写
-      accountModel.updateTokenRefreshTime(accountId, token.refresh_token);
+      accountModel.updateTokenRefreshTime(freshAccount, token.refresh_token);
 
-      const authString = imapService.generateAuthString(account.email, token.access_token);
-      const mails = await imapService.fetchMails(account.email, authString, mailbox, top);
+      const authString = imapService.generateAuthString(freshAccount.email, token.access_token);
+      const mails = await imapService.fetchMails(freshAccount.email, authString, mailbox, top);
       cacheModel.upsert(accountId, mailbox, mails);
       accountModel.updateSyncTime(accountId);
       return { mails: mails as any, total: mails.length, protocol: 'imap', cached: false };
@@ -71,7 +71,7 @@ export class MailService {
     // 尝试 Graph API 删除
     try {
       const token = await oauthService.refreshGraphToken(account.client_id, account.refresh_token, proxyId);
-      accountModel.updateTokenRefreshTime(accountId, token.refresh_token);
+      accountModel.updateTokenRefreshTime(account, token.refresh_token);
 
       if (token.has_mail_scope) {
         await graphService.deleteAllMails(token.access_token, mailbox, proxyId);
@@ -83,12 +83,12 @@ export class MailService {
 
     // 回退 IMAP 删除
     const freshAccount = accountModel.getById(accountId);
-    const refreshToken = freshAccount?.refresh_token || account.refresh_token;
+    if (!freshAccount) throw new Error('Account not found');
 
-    const token = await oauthService.refreshImapToken(account.client_id, refreshToken, proxyId);
-    accountModel.updateTokenRefreshTime(accountId, token.refresh_token);
+    const token = await oauthService.refreshImapToken(freshAccount.client_id, freshAccount.refresh_token, proxyId);
+    accountModel.updateTokenRefreshTime(freshAccount, token.refresh_token);
 
-    const authString = imapService.generateAuthString(account.email, token.access_token);
-    await imapService.clearMailbox(account.email, authString, mailbox);
+    const authString = imapService.generateAuthString(freshAccount.email, token.access_token);
+    await imapService.clearMailbox(freshAccount.email, authString, mailbox);
   }
 }

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import type { ImportRequest } from '../../types';
+import { toast } from 'sonner';
+import type { ImportRequest, ImportResult } from '../../types';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  onImport: (req: ImportRequest) => Promise<void>;
+  onImport: (req: ImportRequest) => Promise<ImportResult>;
 }
 
 export default function PasteImportDialog({ open, onClose, onImport }: Props) {
@@ -12,6 +13,8 @@ export default function PasteImportDialog({ open, onClose, onImport }: Props) {
   const [separator, setSeparator] = useState('----');
   const [format, setFormat] = useState<string[]>(['email', 'password', 'client_id', 'refresh_token']);
   const [importing, setImporting] = useState(false);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [error, setError] = useState('');
 
   if (!open) return null;
 
@@ -25,12 +28,25 @@ export default function PasteImportDialog({ open, onClose, onImport }: Props) {
   const removeField = (index: number) => setFormat(f => f.filter((_, i) => i !== index));
 
   const handleImport = async () => {
-    if (!content.trim()) return;
+    if (importing || !content.trim()) return;
+    setError('');
+    setResult(null);
+    if (!separator) {
+      setError('请输入分隔符');
+      return;
+    }
     setImporting(true);
     try {
-      await onImport({ content, separator, format });
+      const imported = await onImport({ content, separator, format });
+      if (imported.errors.length > 0) {
+        setResult(imported);
+        return;
+      }
+      toast.success(`已导入 ${imported.imported} 个邮箱，跳过 ${imported.skipped} 个重复项`);
       onClose();
       setContent('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '导入失败，请重试');
     } finally {
       setImporting(false);
     }
@@ -39,15 +55,16 @@ export default function PasteImportDialog({ open, onClose, onImport }: Props) {
   const fieldOptions = ['email', 'password', 'client_id', 'refresh_token'];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-[fadeIn_0.2s_ease-out]" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-[fadeIn_0.2s_ease-out]" onClick={importing ? undefined : onClose}>
       <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-2xl w-full max-w-2xl mx-4 p-6 max-h-[85vh] overflow-y-auto animate-[slideUp_0.2s_ease-out]" onClick={e => e.stopPropagation()}>
         <h2 className="text-lg font-semibold mb-4 text-zinc-900 dark:text-zinc-100">粘贴导入</h2>
 
-        <div className="space-y-4">
+        <fieldset disabled={importing} className="min-w-0 space-y-4">
           {/* Paste area */}
           <div>
-            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">粘贴内容</label>
+            <label htmlFor="paste-import-content" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">粘贴内容</label>
             <textarea
+              id="paste-import-content"
               value={content}
               onChange={e => setContent(e.target.value)}
               rows={8}
@@ -103,10 +120,20 @@ export default function PasteImportDialog({ open, onClose, onImport }: Props) {
               </div>
             </div>
           )}
-        </div>
+        </fieldset>
+
+        {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {result && (
+          <div role="status" className="mt-4 space-y-2 text-sm">
+            <p>已导入 {result.imported} 个邮箱，跳过 {result.skipped} 个重复项，{result.errors.length} 行格式错误。</p>
+            <ul className="max-h-32 list-disc overflow-y-auto pl-5 text-red-600 dark:text-red-400">
+              {result.errors.map((message, index) => <li key={index}>{message}</li>)}
+            </ul>
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 mt-5">
-          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-zinc-300 dark:border-zinc-600 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+          <button onClick={onClose} disabled={importing} className="px-4 py-2 text-sm rounded-lg border border-zinc-300 dark:border-zinc-600 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50">
             取消
           </button>
           <button onClick={handleImport} disabled={importing || !content.trim()} className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">

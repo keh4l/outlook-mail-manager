@@ -27,6 +27,7 @@ export class OAuthService {
       response = await nodefetch('https://login.microsoftonline.com/consumers/oauth2/v2.0/token', {
         method: 'POST',
         agent,
+        timeout: 30_000,
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       });
@@ -34,6 +35,7 @@ export class OAuthService {
       const { fetch: undiciFetch } = require('undici');
       const opts: any = {
         method: 'POST',
+        signal: AbortSignal.timeout(30_000),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       };
@@ -42,8 +44,8 @@ export class OAuthService {
     }
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`OAuth token refresh failed: ${response.status} - ${errorText}`);
+      await response.text();
+      throw new Error(`OAuth token refresh failed: HTTP ${response.status}`);
     }
 
     const data = await response.json();
@@ -76,6 +78,7 @@ export class OAuthService {
       response = await nodefetch('https://login.microsoftonline.com/consumers/oauth2/v2.0/token', {
         method: 'POST',
         agent,
+        timeout: 30_000,
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       });
@@ -83,6 +86,7 @@ export class OAuthService {
       const { fetch: undiciFetch } = require('undici');
       const opts: any = {
         method: 'POST',
+        signal: AbortSignal.timeout(30_000),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       };
@@ -91,8 +95,8 @@ export class OAuthService {
     }
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`IMAP token refresh failed: ${response.status} - ${errorText}`);
+      await response.text();
+      throw new Error(`IMAP token refresh failed: HTTP ${response.status}`);
     }
 
     const data = await response.json();

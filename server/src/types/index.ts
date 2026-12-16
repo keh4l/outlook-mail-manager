@@ -9,6 +9,7 @@ export interface Account {
   status: 'active' | 'inactive' | 'error';
   last_synced_at: string | null;
   token_refreshed_at: string | null;
+  next_token_refresh_at?: number | null;
   created_at: string;
   updated_at: string;
 }
