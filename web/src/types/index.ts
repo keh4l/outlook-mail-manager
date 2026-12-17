@@ -9,9 +9,22 @@ export interface Account {
   status: 'active' | 'inactive' | 'error';
   last_synced_at: string | null;
   token_refreshed_at: string | null;
+  next_token_refresh_at?: number | null;
   created_at: string;
   updated_at: string;
   tags: Tag[];
+}
+
+export interface TokenRefreshSettings {
+  enabled: boolean;
+  intervalMinutes: number;
+}
+
+export interface TokenRefreshLogEntry {
+  id: number;
+  email: string;
+  finished_at: number;
+  outcome: 'rotated' | 'refreshed' | 'failed' | 'superseded';
 }
 
 // ============ 标签 ============

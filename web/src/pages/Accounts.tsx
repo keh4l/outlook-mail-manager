@@ -10,12 +10,14 @@ import ImportDialog from '../components/accounts/ImportDialog';
 import PasteImportDialog from '../components/accounts/PasteImportDialog';
 import { MailViewerDialog } from '../components/accounts/MailViewerDialog';
 import BackupRestore from '../components/accounts/BackupRestore';
+import TokenRefreshPanel from '../components/accounts/TokenRefreshPanel';
 
 export default function Accounts() {
   const {
     accounts, loading, selectedIds, searchQuery, pagination,
-    fetchAccounts, createAccount, updateAccount, deleteAccount, batchDelete,
+    fetchAccounts, createAccount, updateAccount, deleteAccount, batchDelete, importAccounts,
     exportAccounts, setSelectedIds, setSearchQuery, setPage, setPageSize,
+    refreshAccountsSilent,
   } = useAccountStore();
 
   const { tags, fetchTags, createTag, deleteTag, setAccountTags } = useTagStore();
@@ -35,6 +37,11 @@ export default function Accounts() {
   };
 
   useEffect(() => { fetchAccounts(); fetchTags(); }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(refreshAccountsSilent, 10_000);
+    return () => window.clearInterval(timer);
+  }, [refreshAccountsSilent]);
 
   const handleEdit = (account: Account) => {
     setEditAccount(account);
@@ -164,6 +171,8 @@ export default function Accounts() {
         </div>
       </div>
 
+      <TokenRefreshPanel onSaved={refreshAccountsSilent} />
+
       {/* Toolbar */}
       <AccountToolbar
         searchQuery={searchQuery}
@@ -244,7 +253,7 @@ export default function Accounts() {
         onDeleteTag={handleDeleteTag}
       />
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImport={() => fetchAccounts()} />
-      <PasteImportDialog open={pasteOpen} onClose={() => setPasteOpen(false)} onImport={() => fetchAccounts()} />
+      <PasteImportDialog open={pasteOpen} onClose={() => setPasteOpen(false)} onImport={importAccounts} />
       {mailViewAccount && (
         <MailViewerDialog
           open={mailViewOpen}

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Account, Tag } from '../../types';
@@ -82,9 +82,15 @@ function CopyCell({ text, children, className = '' }: { text: string; children: 
 }
 
 export default function AccountTable({ accounts, selectedIds, onSelectIds, onEdit, onDelete, onViewMail, loading, visibleColumns, tags, onToggleTag }: Props) {
+  const [now, setNow] = useState(Date.now);
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; account: Account } | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleSort = (key: SortKey) => {
     if (sortKey !== key) { setSortKey(key); setSortDir('asc'); }
@@ -217,6 +223,7 @@ export default function AccountTable({ accounts, selectedIds, onSelectIds, onEdi
             {isVisible('token_status') && (
               <SortHeader label="Token" sortKey="token_refreshed_at" currentKey={sortKey} currentDir={sortDir} onSort={handleSort} className="min-w-[80px]" />
             )}
+            <th className="px-3 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400 whitespace-nowrap">下次刷新</th>
             {isVisible('actions') && (
               <th className="min-w-[100px] text-right py-3 px-3 font-medium text-zinc-500 dark:text-zinc-400">操作</th>
             )}
@@ -302,6 +309,13 @@ export default function AccountTable({ accounts, selectedIds, onSelectIds, onEdi
               {isVisible('token_status') && (
                 <td className="py-3 px-3 text-center">{tokenStatusBadge(account)}</td>
               )}
+              <td className="px-3 py-3 whitespace-nowrap text-zinc-600 dark:text-zinc-400">
+                {account.next_token_refresh_at == null
+                  ? (account.status === 'inactive' ? '已停用' : '未开启')
+                  : account.next_token_refresh_at <= now
+                    ? '等待刷新'
+                    : `${Math.ceil((account.next_token_refresh_at - now) / 60_000)} 分钟后`}
+              </td>
               {isVisible('actions') && (
                 <td className="py-3 px-3">
                   <div className="flex items-center justify-end gap-1">

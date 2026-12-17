@@ -1,4 +1,5 @@
 import type { ApiResponse, PaginatedResponse, Account, MailMessage, Proxy, ImportRequest, ImportResult, ExportRequest, DashboardStats, ProxyTestResult, FetchMailsResult, Tag, ImportPreviewResult } from '../types';
+import type { TokenRefreshLogEntry, TokenRefreshSettings } from '../types';
 
 const API_BASE = '/api';
 
@@ -47,6 +48,18 @@ export const accountApi = {
     request<ImportResult>('/accounts/import-confirm', { method: 'POST', body: JSON.stringify(data) }),
   export: (data: ExportRequest) =>
     request<{ content: string; count: number }>('/accounts/export', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+export const tokenRefreshApi = {
+  settings: () => request<TokenRefreshSettings>('/accounts/token-refresh/settings'),
+  save: (settings: TokenRefreshSettings) => request<TokenRefreshSettings>('/accounts/token-refresh/settings', {
+    method: 'PUT',
+    body: JSON.stringify(settings),
+  }),
+  log: (start: number, end: number, page: number, signal: AbortSignal) =>
+    request<{ entries: TokenRefreshLogEntry[]; total: number; pageSize: number }>(
+      `/accounts/token-refresh/log?${qs({ start, end, page })}`, { signal },
+    ),
 };
 
 export const mailApi = {
